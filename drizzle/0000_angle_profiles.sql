@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS angle_profiles (user_id TEXT PRIMARY KEY NOT NULL, profile TEXT NOT NULL);
