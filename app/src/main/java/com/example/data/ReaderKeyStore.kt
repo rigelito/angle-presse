@@ -32,6 +32,7 @@ interface ReaderCredentialStore {
     modelId: String,
     customEndpointUrl: String = AiConfigState.DEFAULT_CUSTOM_ENDPOINT,
   ): AiConfigState
+  fun updateModel(modelId: String): AiConfigState
   fun revokeAndWipe(): AiConfigState
 }
 
@@ -158,6 +159,13 @@ class AndroidKeystoreCredentialStore(context: Context) : ReaderCredentialStore {
     return loadState()
   }
 
+  override fun updateModel(modelId: String): AiConfigState {
+    val current = loadState()
+    if (!current.isApiReady || modelId.isBlank()) return current
+    prefs.edit().putString(KEY_MODEL_ID, modelId.trim()).apply()
+    return loadState()
+  }
+
   override fun revokeAndWipe(): AiConfigState {
     prefs.edit()
       .putString(KEY_MODE, AiMode.MANUAL.name)
@@ -166,6 +174,7 @@ class AndroidKeystoreCredentialStore(context: Context) : ReaderCredentialStore {
       .remove(KEY_IV)
       .remove(KEY_SUFFIX_HINT)
       .remove(KEY_CONSENT_TS)
+      .remove(KEY_MODEL_ID)
       .apply()
     return loadState()
   }

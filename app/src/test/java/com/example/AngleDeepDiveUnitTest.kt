@@ -419,6 +419,11 @@ internal class FakeCredentialStore : ReaderCredentialStore {
     return state
   }
 
+  override fun updateModel(modelId: String): AiConfigState {
+    if (state.isApiReady) state = state.copy(modelId = modelId)
+    return state
+  }
+
   override fun revokeAndWipe(): AiConfigState {
     key = null
     state = state.copy(

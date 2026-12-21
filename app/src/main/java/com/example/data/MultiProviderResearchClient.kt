@@ -78,7 +78,12 @@ class MultiProviderByokResearchClient(
       return@withContext missingKeyFailure("OpenAI")
     }
     onStageChanged("Recherche web via votre API OpenAI (ChatGPT)…")
-    val model = modelId.trim().ifEmpty { ApiProvider.OPENAI.defaultModel }
+    val model = modelId.trim()
+    if (model.isEmpty()) return@withContext ResearchResult.Failure(
+      kind = DeepDiveErrorKind.NOT_CONFIGURED,
+      title = "Modèle OpenAI requis",
+      message = "Choisissez un modèle dans Mon IA.",
+    )
     val payload = JSONObject()
       .put("model", model)
       .put("input", prompt)
@@ -309,6 +314,15 @@ class MultiProviderByokResearchClient(
     val apiMessage = runCatching {
       JSONObject(body).optJSONObject("error")?.optString("message").orEmpty()
     }.getOrDefault("").ifBlank { null }
+
+    val errorCode = runCatching { JSONObject(body).optJSONObject("error")?.optString("code") }.getOrNull()
+    if (providerLabel == "OpenAI" && (code == 404 || errorCode == "model_not_found")) {
+      return ResearchResult.Failure(
+        kind = DeepDiveErrorKind.NOT_CONFIGURED,
+        title = "Modèle indisponible",
+        message = "Votre projet n’a pas accès à ce modèle. Choisissez-en un autre dans Mon IA, sans effacer votre clé.",
+      )
+    }
 
     return when (code) {
       429 -> ResearchResult.Failure(

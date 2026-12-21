@@ -56,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -193,12 +194,16 @@ fun AngleApp(viewModel: AngleViewModel) {
   }
 
   if (uiState.showMyAiSheet) {
+    val uriHandler = LocalUriHandler.current
     MyAiConfigSheet(
+      onOpenApiKeyUrl = uriHandler::openUri,
       aiConfig = uiState.aiConfig,
       errorMessage = uiState.aiConfigError,
       onSelectConsumerApp = viewModel::selectConsumerAiApp,
       onSelectHandoffFormat = viewModel::selectHandoffFormat,
       onSaveProviderKeyAndConsent = viewModel::saveProviderKeyWithConsent,
+      onListModels = viewModel::listApiModels,
+      onChangeSavedModel = viewModel::changeSavedApiModel,
       onRevokeAndWipe = viewModel::revokeAiConsentAndKey,
       onDismiss = { viewModel.setShowMyAiSheet(false) },
     )

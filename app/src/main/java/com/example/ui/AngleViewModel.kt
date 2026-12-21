@@ -10,6 +10,9 @@ import com.example.data.DeepDiveResearchEngine
 import com.example.data.DossierJsonParser
 import com.example.data.MultiProviderByokResearchClient
 import com.example.data.MultiProviderResearchEngine
+import com.example.data.HttpProviderModelCatalog
+import com.example.data.ModelCatalogResult
+import com.example.data.ProviderModelCatalog
 import com.example.data.ReaderCredentialStore
 import com.example.data.ResearchResult
 import com.example.model.AiConfigState
@@ -73,6 +76,7 @@ data class AngleUiState(
 class AngleViewModel(
   private val credentialStore: ReaderCredentialStore,
   private val researchEngine: DeepDiveResearchEngine,
+  private val modelCatalog: ProviderModelCatalog = HttpProviderModelCatalog(),
 ) : ViewModel() {
 
   private val _uiState = MutableStateFlow(
@@ -183,6 +187,10 @@ class AngleViewModel(
       }
       return
     }
+    if (!isValidModelId(provider, normalizeModelId(provider, modelId))) {
+      _uiState.update { it.copy(aiConfigError = "Choisissez un modèle ou saisissez son identifiant API exact.") }
+      return
+    }
     if (provider == ApiProvider.CUSTOM_OPENAI) {
       val safeUrl = DossierJsonParser.sanitizeHttpUrl(customEndpointUrl)
       if (safeUrl == null || !safeUrl.startsWith("https://", ignoreCase = true)) {
@@ -195,7 +203,7 @@ class AngleViewModel(
     val updated = credentialStore.saveProviderKeyAndConsent(
       provider = provider,
       apiKey = apiKey,
-      modelId = modelId,
+      modelId = normalizeModelId(provider, modelId),
       customEndpointUrl = customEndpointUrl,
     )
     _uiState.update {
@@ -206,6 +214,36 @@ class AngleViewModel(
       )
     }
   }
+
+  suspend fun listApiModels(provider: ApiProvider, draftKey: String?, consentChecked: Boolean): ModelCatalogResult {
+    val saved = _uiState.value.aiConfig
+    val key = if (draftKey == null) {
+      if (saved.isApiReady && saved.apiProvider == provider) credentialStore.readApiKey() else null
+    } else if (consentChecked) draftKey.trim() else null
+    if (key.isNullOrBlank()) {
+      return ModelCatalogResult.Unavailable("Une clé API et votre accord sont nécessaires.")
+    }
+    return modelCatalog.list(provider, key)
+  }
+
+  fun changeSavedApiModel(modelId: String) {
+    val config = _uiState.value.aiConfig
+    if (!config.isApiReady) return
+    val normalized = normalizeModelId(config.apiProvider, modelId)
+    if (!isValidModelId(config.apiProvider, normalized)) {
+      _uiState.update { it.copy(aiConfigError = "Saisissez un identifiant de modèle API valide.") }
+      return
+    }
+    val updated = credentialStore.updateModel(normalized)
+    _uiState.update { it.copy(aiConfig = updated, aiConfigError = null) }
+  }
+
+  private fun normalizeModelId(provider: ApiProvider, modelId: String): String =
+    if (provider == ApiProvider.GEMINI) modelId.trim().removePrefix("models/") else modelId.trim()
+
+  private fun isValidModelId(provider: ApiProvider, modelId: String): Boolean =
+    (if (provider == ApiProvider.GEMINI) Regex("[a-zA-Z0-9._-]{1,180}")
+    else Regex("[a-zA-Z0-9._:/-]{1,180}")).matches(modelId)
 
   fun revokeAiConsentAndKey() {
     val cleared = credentialStore.revokeAndWipe()

@@ -62,7 +62,14 @@ class GeminiByokResearchClient(
       )
     }
 
-    val safeModel = modelId.trim().replace(Regex("[^a-zA-Z0-9._-]"), "").ifEmpty { "gemini-2.5-flash" }
+    val safeModel = modelId.trim()
+    if (!Regex("[a-zA-Z0-9._-]{1,180}").matches(safeModel)) {
+      return@withContext ResearchResult.Failure(
+        kind = DeepDiveErrorKind.NOT_CONFIGURED,
+        title = "Modèle Gemini requis",
+        message = "Choisissez un modèle dans Mon IA.",
+      )
+    }
     val endpoint = "$baseUrl/v1beta/models/$safeModel:generateContent"
 
     onStageChanged("Recherche de sources indépendantes via votre API Gemini…")
@@ -109,13 +116,9 @@ class GeminiByokResearchClient(
         .put("parts", partsArray)
     )
 
-    val generationConfig = JSONObject()
-      .put("temperature", 0.2)
-
     return JSONObject()
       .put("contents", contentsArray)
       .put("tools", toolsArray)
-      .put("generationConfig", generationConfig)
   }
 
   private fun mapHttpError(code: Int, body: String): ResearchResult.Failure {
@@ -124,6 +127,14 @@ class GeminiByokResearchClient(
     } catch (_: Exception) {
       ""
     }.ifBlank { null }
+
+    if (code == 404) {
+      return ResearchResult.Failure(
+        kind = DeepDiveErrorKind.NOT_CONFIGURED,
+        title = "Modèle indisponible",
+        message = "Votre projet n’a pas accès à ce modèle. Choisissez-en un autre dans Mon IA, sans effacer votre clé.",
+      )
+    }
 
     return when (code) {
       429 -> ResearchResult.Failure(

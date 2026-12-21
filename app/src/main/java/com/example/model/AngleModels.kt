@@ -164,14 +164,14 @@ enum class ApiProvider(
 ) {
   GEMINI(
     displayName = "Gemini API (Google AI Studio)",
-    defaultModel = "gemini-2.5-flash",
+    defaultModel = "",
     keyLabel = "Clé API Gemini (Google AI Studio)",
     keyPlaceholder = "AIza…",
     supportsBuiltInWebSearch = true,
   ),
   OPENAI(
     displayName = "OpenAI API (ChatGPT)",
-    defaultModel = "gpt-4o",
+    defaultModel = "",
     keyLabel = "Clé API OpenAI (platform.openai.com)",
     keyPlaceholder = "sk-…",
     supportsBuiltInWebSearch = true,
@@ -189,7 +189,18 @@ enum class ApiProvider(
     keyLabel = "Clé API de votre fournisseur",
     keyPlaceholder = "pplx-… / sk-…",
     supportsBuiltInWebSearch = false,
-  ),
+  );
+
+  val supportsModelDiscovery: Boolean
+    get() = this == OPENAI || this == GEMINI
+
+  val apiKeyUrl: String?
+    get() = when (this) {
+      OPENAI -> "https://platform.openai.com/api-keys"
+      GEMINI -> "https://aistudio.google.com/apikey"
+      ANTHROPIC -> "https://platform.claude.com/keys/api-keys"
+      CUSTOM_OPENAI -> null
+    }
 }
 
 enum class HandoffFormat(val shortLabel: String) {
@@ -228,7 +239,7 @@ data class AiConfigState(
     }
 
   companion object {
-    const val DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+    const val DEFAULT_GEMINI_MODEL = ""
     const val DEFAULT_CUSTOM_ENDPOINT = "https://api.perplexity.ai/chat/completions"
   }
 }

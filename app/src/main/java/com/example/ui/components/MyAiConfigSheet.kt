@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +27,8 @@ import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -35,8 +38,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +53,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.data.ArticleCostEstimate
+import com.example.data.ModelCatalogResult
 import com.example.model.AiConfigState
 import com.example.model.ApiProvider
 import com.example.model.ConsumerAiApp
@@ -67,6 +74,9 @@ fun MyAiConfigSheet(
     modelId: String,
     customEndpointUrl: String,
   ) -> Unit,
+  onListModels: suspend (ApiProvider, String?, Boolean) -> ModelCatalogResult,
+  onChangeSavedModel: (String) -> Unit,
+  onOpenApiKeyUrl: (String) -> Unit,
   onRevokeAndWipe: () -> Unit,
   onDismiss: () -> Unit,
 ) {
@@ -280,7 +290,23 @@ fun MyAiConfigSheet(
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurface,
       )
-      Spacer(modifier = Modifier.height(4.dp))
+      Spacer(modifier = Modifier.height(8.dp))
+      Surface(
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().testTag("api_billing_warning"),
+      ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+          Text("Facturation API séparée", style = MaterialTheme.typography.titleSmall)
+          Spacer(modifier = Modifier.height(4.dp))
+          Text(
+            "Votre fournisseur peut vous facturer chaque dossier généré via l’API, selon le modèle et l’usage. Ces frais sont à votre charge et ne sont pas inclus dans votre abonnement ChatGPT, Gemini ou Claude. Un quota gratuit peut s’appliquer selon le fournisseur. Pour éviter les frais API, choisissez « Mon compte IA habituel ».",
+            style = MaterialTheme.typography.bodySmall,
+          )
+        }
+      }
+      Spacer(modifier = Modifier.height(12.dp))
 
       if (aiConfig.isApiReady) {
         Surface(
@@ -311,6 +337,26 @@ fun MyAiConfigSheet(
               color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
             Spacer(modifier = Modifier.height(12.dp))
+            ProviderKeyLink(aiConfig.apiProvider, onOpenApiKeyUrl)
+            var savedModelInput by remember(aiConfig.apiProvider, aiConfig.modelId) { mutableStateOf(aiConfig.modelId) }
+            ProviderModelPicker(
+              provider = aiConfig.apiProvider,
+              draftKey = null,
+              canLoad = true,
+              value = savedModelInput,
+              onValueChange = { savedModelInput = it },
+              onListModels = onListModels,
+              onOpenPricing = onOpenApiKeyUrl,
+            )
+            if (!errorMessage.isNullOrBlank()) {
+              Text(errorMessage, color = MaterialTheme.colorScheme.error)
+            }
+            OutlinedButton(
+              onClick = { onChangeSavedModel(savedModelInput) },
+              enabled = savedModelInput.isNotBlank() && savedModelInput.trim() != aiConfig.modelId,
+              modifier = Modifier.testTag("save_api_model"),
+            ) { Text("Enregistrer le modèle") }
+            Spacer(modifier = Modifier.height(12.dp))
             OutlinedButton(
               onClick = onRevokeAndWipe,
               shape = RoundedCornerShape(10.dp),
@@ -331,7 +377,7 @@ fun MyAiConfigSheet(
         }
       } else {
         Text(
-          text = "Gratuit pour l’éditeur et sans JSON affiché : pour afficher le dossier directement sous la synthèse sans quitter l’app, vous pouvez utiliser votre propre clé gratuite Google AI Studio (niveau gratuit Gemini, sans carte requise) ou toute clé OpenAI, Claude ou compatible OpenAI.",
+          text = "Pour lire le dossier sans quitter Angle, utilisez votre propre clé API Gemini, OpenAI, Claude ou celle d’un fournisseur compatible OpenAI.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -349,8 +395,12 @@ fun MyAiConfigSheet(
                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
               )
               .clickable {
-                selectedProvider = provider
-                modelInput = provider.defaultModel
+                if (provider != selectedProvider) {
+                  apiKeyInput = ""
+                  consentChecked = false
+                  selectedProvider = provider
+                  modelInput = provider.defaultModel
+                }
               }
               .minimumInteractiveComponentSize()
               .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -386,6 +436,7 @@ fun MyAiConfigSheet(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+        ProviderKeyLink(selectedProvider, onOpenApiKeyUrl)
 
         OutlinedTextField(
           value = apiKeyInput,
@@ -407,14 +458,6 @@ fun MyAiConfigSheet(
         )
 
         Spacer(modifier = Modifier.height(8.dp))
-
-        OutlinedTextField(
-          value = modelInput,
-          onValueChange = { modelInput = it },
-          label = { Text("Modèle") },
-          singleLine = true,
-          modifier = Modifier.fillMaxWidth(),
-        )
 
         if (selectedProvider == ApiProvider.CUSTOM_OPENAI) {
           Spacer(modifier = Modifier.height(8.dp))
@@ -446,6 +489,16 @@ fun MyAiConfigSheet(
             modifier = Modifier.padding(top = 10.dp),
           )
         }
+
+        ProviderModelPicker(
+          provider = selectedProvider,
+          draftKey = apiKeyInput,
+          canLoad = consentChecked && apiKeyInput.isNotBlank(),
+          value = modelInput,
+          onValueChange = { modelInput = it },
+          onListModels = onListModels,
+          onOpenPricing = onOpenApiKeyUrl,
+        )
 
         if (!errorMessage.isNullOrBlank()) {
           Spacer(modifier = Modifier.height(6.dp))
@@ -503,5 +556,129 @@ private fun GoogleDistinctionItem(
       style = MaterialTheme.typography.bodySmall,
       color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+  }
+}
+
+
+@Composable
+private fun ProviderKeyLink(provider: ApiProvider, onOpen: (String) -> Unit) {
+  val url = provider.apiKeyUrl ?: return
+  var failed by remember(url) { mutableStateOf(false) }
+  OutlinedButton(
+    onClick = {
+      failed = try {
+        onOpen(url)
+        false
+      } catch (_: IllegalArgumentException) {
+        true
+      }
+    },
+    modifier = Modifier.testTag("provider_api_key_link"),
+  ) {
+    Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(18.dp))
+    Spacer(modifier = Modifier.width(8.dp))
+    Text("Obtenir une clé API")
+  }
+  if (failed) Text(url, style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun ProviderModelPicker(
+  provider: ApiProvider,
+  draftKey: String?,
+  canLoad: Boolean,
+  value: String,
+  onValueChange: (String) -> Unit,
+  onListModels: suspend (ApiProvider, String?, Boolean) -> ModelCatalogResult,
+  onOpenPricing: (String) -> Unit,
+) {
+  var result by remember(provider, draftKey, canLoad) { mutableStateOf<ModelCatalogResult?>(null) }
+  var attempts by remember(provider, draftKey, canLoad) { mutableStateOf(0) }
+  var loading by remember(provider, draftKey, canLoad) { mutableStateOf(false) }
+  var expanded by remember(provider, draftKey, canLoad) { mutableStateOf(false) }
+  LaunchedEffect(provider, draftKey, canLoad, attempts) {
+    if (attempts > 0 && canLoad && provider.supportsModelDiscovery) {
+      loading = true
+      expanded = false
+      result = onListModels(provider, draftKey, canLoad)
+      expanded = (result as? ModelCatalogResult.Available)?.models?.isNotEmpty() == true
+      loading = false
+    }
+  }
+
+  if (provider.supportsModelDiscovery) {
+    val models = (result as? ModelCatalogResult.Available)?.models.orEmpty()
+    if (models.isEmpty()) {
+      OutlinedButton(
+        onClick = { attempts += 1 },
+        enabled = canLoad && !loading,
+        modifier = Modifier.testTag("load_api_models"),
+      ) { Text(if (loading) "Chargement…" else "Afficher mes modèles") }
+    }
+    if (models.isNotEmpty()) {
+      Box {
+        OutlinedButton(
+          onClick = { expanded = true },
+          modifier = Modifier.testTag("open_api_models"),
+        ) { Text("Choisir un modèle ▾") }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+          models.forEach { model ->
+            DropdownMenuItem(
+              text = {
+                Column {
+                  Text(model.label)
+                  Text(model.id, style = MaterialTheme.typography.labelSmall)
+                  ArticleCostEstimate.label(provider, model.id)?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall)
+                  }
+                }
+              },
+              onClick = { onValueChange(model.id); expanded = false },
+              modifier = Modifier.testTag("api_model_${model.id}"),
+            )
+          }
+        }
+      }
+      OutlinedButton(onClick = { result = null; attempts += 1 }, enabled = !loading) { Text("Actualiser la liste") }
+    }
+    val feedback = when (val current = result) {
+      is ModelCatalogResult.Unavailable -> current.message
+      is ModelCatalogResult.Available -> if (current.models.isEmpty()) "Aucun modèle compatible reconnu. Vous pouvez saisir un identifiant API." else null
+      null -> if (!canLoad) "Saisissez votre clé et cochez l’accord pour afficher vos modèles." else null
+    }
+    if (feedback != null) Text(feedback, style = MaterialTheme.typography.bodySmall)
+  }
+  OutlinedTextField(
+    value = value,
+    onValueChange = onValueChange,
+    label = { Text("Modèle (identifiant API)") },
+    singleLine = true,
+    modifier = Modifier.fillMaxWidth().testTag("api_model_id"),
+  )
+  if (value.isNotBlank()) {
+    Text(
+      ArticleCostEstimate.label(provider, value) ?: "Estimation indisponible pour ce modèle.",
+      style = MaterialTheme.typography.bodyMedium,
+      modifier = Modifier.padding(top = 6.dp).testTag("api_model_article_cost"),
+    )
+  }
+  val priceUrl = ArticleCostEstimate.pricingUrl(provider)
+  if (priceUrl != null) {
+    Text(
+      ArticleCostEstimate.ASSUMPTIONS +
+        if (provider == ApiProvider.GEMINI) " " + ArticleCostEstimate.GEMINI_ALLOWANCE else "",
+      style = MaterialTheme.typography.bodySmall,
+      modifier = Modifier.padding(top = 4.dp),
+    )
+    var unavailable by remember(priceUrl) { mutableStateOf(false) }
+    TextButton(onClick = {
+      unavailable = try {
+        onOpenPricing(priceUrl)
+        false
+      } catch (_: IllegalArgumentException) {
+        true
+      }
+    }) { Text("Tarifs officiels du fournisseur") }
+    if (unavailable) Text(priceUrl, style = MaterialTheme.typography.bodySmall)
   }
 }

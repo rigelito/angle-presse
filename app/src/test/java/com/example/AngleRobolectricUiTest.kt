@@ -1,5 +1,9 @@
 package com.example
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -8,9 +12,14 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import com.example.data.AngleSampleCatalog
 import com.example.data.ResearchResult
+import com.example.data.ModelCatalogResult
+import com.example.data.ProviderModel
+import com.example.data.ProviderModelCatalog
+import com.example.model.ApiProvider
 import com.example.model.DeepDiveDossier
 import com.example.model.DeepDiveErrorKind
 import com.example.model.DossierDifference
@@ -21,6 +30,7 @@ import com.example.model.VerifiedSourceDetail
 import com.example.ui.AngleApp
 import com.example.ui.AngleViewModel
 import com.example.ui.theme.AngleTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -34,6 +44,41 @@ class AngleRobolectricUiTest {
 
   @get:Rule
   val composeTestRule = createComposeRule()
+
+  @Test
+  fun `saved API settings open Platform key page and change model without replacing key`() {
+    val store = FakeCredentialStore().apply {
+      saveProviderKeyAndConsent(ApiProvider.OPENAI, "fake-ui-key-1234", "gpt-4o")
+    }
+    val vm = AngleViewModel(store, FakeResearchEngine(), object : ProviderModelCatalog {
+      override suspend fun list(provider: ApiProvider, apiKey: String): ModelCatalogResult {
+        assertEquals(ApiProvider.OPENAI, provider)
+        assertEquals("fake-ui-key-1234", apiKey)
+        return ModelCatalogResult.Available(listOf(ProviderModel("gpt-6.2-sol", "GPT-6.2 Sol")))
+      }
+    })
+    val opened = mutableListOf<String>()
+    composeTestRule.setContent {
+      CompositionLocalProvider(LocalUriHandler provides object : UriHandler {
+        override fun openUri(uri: String) { opened.add(uri) }
+      }) {
+        AngleTheme { AngleApp(viewModel = vm) }
+      }
+    }
+    composeTestRule.onNodeWithTag("my_ai_button").performClick()
+    composeTestRule.onNodeWithTag("api_billing_warning").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("provider_api_key_link").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    composeTestRule.runOnIdle { assertEquals(listOf("https://platform.openai.com/api-keys"), opened) }
+    composeTestRule.onNodeWithTag("load_api_models").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    composeTestRule.onNodeWithTag("api_model_gpt-6.2-sol").performSemanticsAction(SemanticsActions.OnClick)
+    composeTestRule.onNodeWithTag("api_model_article_cost").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("≈ 0,09 $ US / article").assertExists()
+    composeTestRule.onNodeWithTag("save_api_model").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+    composeTestRule.runOnIdle {
+      assertEquals("gpt-6.2-sol", store.loadState().modelId)
+      assertEquals("fake-ui-key-1234", store.readApiKey())
+    }
+  }
 
   @Test
   fun `android UI shows four tabs, flags, language picker and manual deep dive flow`() {
@@ -56,6 +101,7 @@ class AngleRobolectricUiTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("my_ai_sheet").assertIsDisplayed()
     composeTestRule.onNodeWithText("Trois choses distinctes chez Google").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("api_billing_warning").performScrollTo().assertIsDisplayed()
     val fakeSignInButtons = composeTestRule.onAllNodes(
       hasText("Se connecter avec Google", substring = true) and hasClickAction()
     )
