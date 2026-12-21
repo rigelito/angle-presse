@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.example.model.AiConfigState
 import com.example.model.ApiProvider
 import com.example.model.ConsumerAiApp
+import com.example.model.HandoffFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,6 +59,7 @@ fun MyAiConfigSheet(
   aiConfig: AiConfigState,
   errorMessage: String?,
   onSelectConsumerApp: (ConsumerAiApp) -> Unit,
+  onSelectHandoffFormat: (HandoffFormat) -> Unit,
   onSaveProviderKeyAndConsent: (
     provider: ApiProvider,
     apiKey: String,
@@ -183,6 +185,49 @@ fun MyAiConfigSheet(
         }
       }
 
+      Spacer(modifier = Modifier.height(8.dp))
+      Text(
+        text = "Format de réponse quand votre IA s’ouvre :",
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+      Spacer(modifier = Modifier.height(6.dp))
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        HandoffFormat.entries.forEach { format ->
+          val selected = aiConfig.handoffFormat == format
+          Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+            border = BorderStroke(
+              1.dp,
+              if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+            ),
+            modifier = Modifier
+              .weight(1f)
+              .clip(RoundedCornerShape(10.dp))
+              .clickable { onSelectHandoffFormat(format) }
+              .minimumInteractiveComponentSize()
+              .testTag("handoff_format_${format.name.lowercase()}"),
+          ) {
+            Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+              Text(
+                text = format.shortLabel,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+              )
+              Text(
+                text = if (format == HandoffFormat.READABLE) "Aucun JSON affiché" else "Import structuré",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+            }
+          }
+        }
+      }
+
       Spacer(modifier = Modifier.height(10.dp))
       HorizontalDivider(color = MaterialTheme.colorScheme.outline)
       Spacer(modifier = Modifier.height(14.dp))
@@ -286,7 +331,7 @@ fun MyAiConfigSheet(
         }
       } else {
         Text(
-          text = "Si vous voulez afficher le dossier directement sous la synthèse sans quitter l’app, connectez votre propre clé API (Gemini, OpenAI/ChatGPT, Claude ou compatible OpenAI). Angle n’utilise jamais les crédits de son éditeur.",
+          text = "Gratuit pour l’éditeur et sans JSON affiché : pour afficher le dossier directement sous la synthèse sans quitter l’app, vous pouvez utiliser votre propre clé gratuite Google AI Studio (niveau gratuit Gemini, sans carte requise) ou toute clé OpenAI, Claude ou compatible OpenAI.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

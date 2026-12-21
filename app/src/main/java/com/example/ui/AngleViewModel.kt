@@ -18,6 +18,7 @@ import com.example.model.ApiProvider
 import com.example.model.ConsumerAiApp
 import com.example.model.CountryEdition
 import com.example.model.DeepDiveUiState
+import com.example.model.HandoffFormat
 import com.example.model.HandoffLaunchEvent
 import com.example.model.NewsCluster
 import com.example.model.PendingClipboardDossier
@@ -148,6 +149,11 @@ class AngleViewModel(
     }
   }
 
+  fun selectHandoffFormat(format: HandoffFormat) {
+    val updated = credentialStore.saveHandoffFormat(format)
+    _uiState.update { it.copy(aiConfig = updated) }
+  }
+
   fun saveGeminiKeyWithConsent(apiKey: String, consentChecked: Boolean, modelId: String) {
     saveProviderKeyWithConsent(
       provider = ApiProvider.GEMINI,
@@ -220,17 +226,18 @@ class AngleViewModel(
    */
   fun onDeepDiveClicked(story: NewsCluster) {
     val state = _uiState.value
+    val apiKey = if (state.aiConfig.isApiReady) credentialStore.readApiKey() else null
+    if (apiKey.isNullOrBlank()) {
+      val handoffPrompt = buildPromptForHandoff(story, state.selectedLanguage, state.aiConfig.handoffFormat)
+      launchConsumerAiHandoff(story, state.aiConfig.selectedConsumerApp, handoffPrompt)
+      return
+    }
+
     val prompt = DeepDivePromptBuilder.buildPrompt(
       story = story,
       edition = AngleSampleCatalog.countryByCode(story.editionCode),
       readingLanguage = state.selectedLanguage,
     )
-
-    val apiKey = if (state.aiConfig.isApiReady) credentialStore.readApiKey() else null
-    if (apiKey.isNullOrBlank()) {
-      launchConsumerAiHandoff(story, state.aiConfig.selectedConsumerApp, prompt)
-      return
-    }
 
     setDeepDiveState(
       story.id,
@@ -296,11 +303,8 @@ class AngleViewModel(
     app: ConsumerAiApp = _uiState.value.aiConfig.selectedConsumerApp,
     providedPrompt: String? = null,
   ) {
-    val prompt = providedPrompt ?: DeepDivePromptBuilder.buildPrompt(
-      story = story,
-      edition = AngleSampleCatalog.countryByCode(story.editionCode),
-      readingLanguage = _uiState.value.selectedLanguage,
-    )
+    val state = _uiState.value
+    val prompt = providedPrompt ?: buildPromptForHandoff(story, state.selectedLanguage, state.aiConfig.handoffFormat)
     val built = ConsumerAiLauncher.buildTarget(app, prompt)
     val event = HandoffLaunchEvent(
       id = nextEventId++,
@@ -473,6 +477,18 @@ class AngleViewModel(
   private fun setDeepDiveState(storyId: String, newState: DeepDiveUiState) {
     _uiState.update { state ->
       state.copy(deepDiveByStoryId = state.deepDiveByStoryId + (storyId to newState))
+    }
+  }
+
+  private fun buildPromptForHandoff(
+    story: NewsCluster,
+    language: ReadingLanguage,
+    format: HandoffFormat,
+  ): String {
+    val edition = AngleSampleCatalog.countryByCode(story.editionCode)
+    return when (format) {
+      HandoffFormat.READABLE -> DeepDivePromptBuilder.buildReadablePrompt(story, edition, language)
+      HandoffFormat.JSON_V1 -> DeepDivePromptBuilder.buildPrompt(story, edition, language)
     }
   }
 

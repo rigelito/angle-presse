@@ -65,6 +65,7 @@ import com.example.data.ConsumerAiLauncher
 import com.example.model.AngleTab
 import com.example.model.ConsumerAiApp
 import com.example.model.DeepDiveUiState
+import com.example.model.HandoffFormat
 import com.example.model.NewsCluster
 import com.example.model.PendingClipboardDossier
 import com.example.ui.components.AngleMasthead
@@ -138,6 +139,7 @@ fun AngleApp(viewModel: AngleViewModel) {
         onDeepDiveClick = { viewModel.onDeepDiveClicked(openStory) },
         onLaunchConsumerApp = { app -> viewModel.launchConsumerAiHandoff(openStory, app) },
         onSelectConsumerApp = viewModel::selectConsumerAiApp,
+        onSelectHandoffFormat = viewModel::selectHandoffFormat,
         onOpenMyAiSheet = { viewModel.setShowMyAiSheet(true) },
         onOpenManualMode = { viewModel.openManualModeForStory(openStory) },
         onPromptCopied = { viewModel.markPromptCopied(openStory.id) },
@@ -195,6 +197,7 @@ fun AngleApp(viewModel: AngleViewModel) {
       aiConfig = uiState.aiConfig,
       errorMessage = uiState.aiConfigError,
       onSelectConsumerApp = viewModel::selectConsumerAiApp,
+      onSelectHandoffFormat = viewModel::selectHandoffFormat,
       onSaveProviderKeyAndConsent = viewModel::saveProviderKeyWithConsent,
       onRevokeAndWipe = viewModel::revokeAiConsentAndKey,
       onDismiss = { viewModel.setShowMyAiSheet(false) },
@@ -335,6 +338,7 @@ private fun ArticleDetailScreen(
   onDeepDiveClick: () -> Unit,
   onLaunchConsumerApp: (ConsumerAiApp) -> Unit,
   onSelectConsumerApp: (ConsumerAiApp) -> Unit,
+  onSelectHandoffFormat: (HandoffFormat) -> Unit,
   onOpenMyAiSheet: () -> Unit,
   onOpenManualMode: () -> Unit,
   onPromptCopied: () -> Unit,
@@ -519,6 +523,7 @@ private fun ArticleDetailScreen(
         onDeepDiveClick = onDeepDiveClick,
         onLaunchConsumerApp = onLaunchConsumerApp,
         onSelectConsumerApp = onSelectConsumerApp,
+        onSelectHandoffFormat = onSelectHandoffFormat,
         onOpenMyAiSheet = onOpenMyAiSheet,
         onOpenManualMode = onOpenManualMode,
         onPromptCopied = onPromptCopied,

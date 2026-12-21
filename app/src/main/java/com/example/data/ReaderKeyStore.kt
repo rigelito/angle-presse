@@ -8,6 +8,7 @@ import com.example.model.AiConfigState
 import com.example.model.AiMode
 import com.example.model.ApiProvider
 import com.example.model.ConsumerAiApp
+import com.example.model.HandoffFormat
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -23,6 +24,7 @@ interface ReaderCredentialStore {
   fun loadState(): AiConfigState
   fun readApiKey(): String?
   fun saveConsumerAppChoice(app: ConsumerAiApp): AiConfigState
+  fun saveHandoffFormat(format: HandoffFormat): AiConfigState
   fun saveGeminiKeyAndConsent(apiKey: String, modelId: String): AiConfigState
   fun saveProviderKeyAndConsent(
     provider: ApiProvider,
@@ -61,11 +63,16 @@ class AndroidKeystoreCredentialStore(context: Context) : ReaderCredentialStore {
       AiMode.valueOf(prefs.getString(KEY_MODE, AiMode.MANUAL.name).orEmpty())
     }.getOrDefault(AiMode.MANUAL)
 
+    val handoffFormat = runCatching {
+      HandoffFormat.valueOf(prefs.getString(KEY_HANDOFF_FORMAT, HandoffFormat.READABLE.name).orEmpty())
+    }.getOrDefault(HandoffFormat.READABLE)
+
     val hasKey = !cipherText.isNullOrBlank()
     return if (savedMode == AiMode.GEMINI_BYOK && hasConsent && hasKey) {
       AiConfigState(
         mode = AiMode.GEMINI_BYOK,
         selectedConsumerApp = consumerApp,
+        handoffFormat = handoffFormat,
         apiProvider = provider,
         customEndpointUrl = customEndpoint,
         hasConsent = true,
@@ -77,6 +84,7 @@ class AndroidKeystoreCredentialStore(context: Context) : ReaderCredentialStore {
       AiConfigState(
         mode = AiMode.MANUAL,
         selectedConsumerApp = consumerApp,
+        handoffFormat = handoffFormat,
         apiProvider = provider,
         customEndpointUrl = customEndpoint,
         modelId = modelId,
@@ -103,6 +111,13 @@ class AndroidKeystoreCredentialStore(context: Context) : ReaderCredentialStore {
     prefs.edit()
       .putString(KEY_MODE, AiMode.MANUAL.name)
       .putString(KEY_CONSUMER_APP, app.name)
+      .apply()
+    return loadState()
+  }
+
+  override fun saveHandoffFormat(format: HandoffFormat): AiConfigState {
+    prefs.edit()
+      .putString(KEY_HANDOFF_FORMAT, format.name)
       .apply()
     return loadState()
   }
@@ -182,6 +197,7 @@ class AndroidKeystoreCredentialStore(context: Context) : ReaderCredentialStore {
 
     private const val KEY_MODE = "ai_mode"
     private const val KEY_CONSUMER_APP = "consumer_ai_app"
+    private const val KEY_HANDOFF_FORMAT = "handoff_format"
     private const val KEY_API_PROVIDER = "api_provider"
     private const val KEY_CUSTOM_ENDPOINT = "custom_endpoint_url"
     private const val KEY_CONSENT = "has_consent"

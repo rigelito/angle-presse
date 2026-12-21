@@ -19,6 +19,7 @@ import com.example.model.DeepDiveUiState
 import com.example.model.DossierDifference
 import com.example.model.DossierSection
 import com.example.model.DossierSource
+import com.example.model.HandoffFormat
 import com.example.model.InaccessibleSource
 import com.example.model.VerifiedSourceDetail
 import com.example.ui.AngleViewModel
@@ -78,6 +79,45 @@ class AngleDeepDiveUnitTest {
     assertTrue(prompt.contains("version"))
     assertTrue(prompt.contains("verifiedSources"))
     assertTrue(prompt.contains("inaccessibleSources"))
+  }
+
+  @Test
+  fun `readable prompt omits JSON schema while keeping editorial rigor and links`() {
+    val story = AngleSampleCatalog.stories.first()
+    val edition = AngleSampleCatalog.countryByCode(story.editionCode)
+    val lang = AngleSampleCatalog.languageByCode("fr")
+    val prompt = DeepDivePromptBuilder.buildReadablePrompt(story, edition, lang)
+
+    assertTrue(prompt.contains(story.displayTitle("fr")))
+    assertTrue(prompt.contains(edition.code))
+    assertTrue(prompt.contains(story.dateIso))
+    assertTrue(prompt.contains("https://www.reuters.com/business/energy/"))
+    assertTrue(prompt.contains("paywall", ignoreCase = true))
+    assertTrue(prompt.contains("aucun bloc JSON", ignoreCase = true))
+    assertFalse(prompt.contains("\"version\": 1"))
+    assertFalse(prompt.contains("verifiedSources"))
+  }
+
+  @Test
+  fun `view model defaults to readable article handoff and toggles to JSON V1`() = runTest {
+    val vm = AngleViewModel(FakeCredentialStore(), FakeResearchEngine())
+    val story = AngleSampleCatalog.stories.first()
+    vm.openStory(story.id)
+
+    assertEquals(HandoffFormat.READABLE, vm.uiState.value.aiConfig.handoffFormat)
+    vm.onDeepDiveClicked(story)
+    val readableLaunch = requireNotNull(vm.uiState.value.pendingLaunchEvent)
+    assertFalse(readableLaunch.promptText.contains("\"version\": 1"))
+    assertTrue(readableLaunch.promptText.contains("aucun bloc JSON", ignoreCase = true))
+    vm.consumeLaunchEvent()
+
+    vm.selectHandoffFormat(HandoffFormat.JSON_V1)
+    assertEquals(HandoffFormat.JSON_V1, vm.uiState.value.aiConfig.handoffFormat)
+    vm.onDeepDiveClicked(story)
+    val jsonLaunch = requireNotNull(vm.uiState.value.pendingLaunchEvent)
+    assertTrue(jsonLaunch.promptText.contains("\"version\": 1"))
+    assertTrue(jsonLaunch.promptText.contains("verifiedSources"))
+    vm.consumeLaunchEvent()
   }
 
   @Test
@@ -220,8 +260,9 @@ class AngleDeepDiveUnitTest {
   fun `consumer AI launcher builds proper deep links and honest fallbacks`() {
     val prompt = "Vérifie l’accord éolien Mer du Nord"
     val chatGpt = ConsumerAiLauncher.buildTarget(ConsumerAiApp.CHATGPT, prompt)
-    assertTrue(chatGpt.url!!.startsWith("https://chatgpt.com/?q="))
-    assertTrue(chatGpt.url!!.contains("hints=search"))
+    val chatGptUrl = requireNotNull(chatGpt.url)
+    assertTrue(chatGptUrl.startsWith("https://chatgpt.com/?q="))
+    assertTrue(chatGptUrl.contains("hints=search"))
     assertFalse(chatGpt.usedFallbackCopyOnly)
 
     val perplexity = ConsumerAiLauncher.buildTarget(ConsumerAiApp.PERPLEXITY, prompt)
@@ -347,6 +388,11 @@ internal class FakeCredentialStore : ReaderCredentialStore {
       hasConsent = false,
       keySuffixHint = null,
     )
+    return state
+  }
+
+  override fun saveHandoffFormat(format: HandoffFormat): AiConfigState {
+    state = state.copy(handoffFormat = format)
     return state
   }
 

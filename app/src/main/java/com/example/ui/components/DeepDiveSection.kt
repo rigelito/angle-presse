@@ -60,6 +60,7 @@ import com.example.model.DeepDiveDossier
 import com.example.model.DeepDiveErrorKind
 import com.example.model.DeepDiveUiState
 import com.example.model.DossierSource
+import com.example.model.HandoffFormat
 import com.example.model.PendingClipboardDossier
 
 @Composable
@@ -70,6 +71,7 @@ fun DeepDiveInlineSection(
   onDeepDiveClick: () -> Unit,
   onLaunchConsumerApp: (ConsumerAiApp) -> Unit,
   onSelectConsumerApp: (ConsumerAiApp) -> Unit,
+  onSelectHandoffFormat: (HandoffFormat) -> Unit,
   onOpenMyAiSheet: () -> Unit,
   onOpenManualMode: () -> Unit,
   onPromptCopied: () -> Unit,
@@ -105,6 +107,7 @@ fun DeepDiveInlineSection(
           aiConfig = aiConfig,
           onDeepDiveClick = onDeepDiveClick,
           onSelectConsumerApp = onSelectConsumerApp,
+          onSelectHandoffFormat = onSelectHandoffFormat,
           onOpenMyAiSheet = onOpenMyAiSheet,
         )
       }
@@ -216,6 +219,7 @@ private fun DeepDiveIdleCard(
   aiConfig: AiConfigState,
   onDeepDiveClick: () -> Unit,
   onSelectConsumerApp: (ConsumerAiApp) -> Unit,
+  onSelectHandoffFormat: (HandoffFormat) -> Unit,
   onOpenMyAiSheet: () -> Unit,
 ) {
   Surface(
@@ -250,9 +254,11 @@ private fun DeepDiveIdleCard(
 
       Text(
         text = if (aiConfig.isApiReady) {
-          "Votre ${aiConfig.activeShortLabel} personnelle (${aiConfig.keySuffixHint}) est active. Un appui lance la recherche web et affiche le dossier vérifié juste ici."
+          "Votre ${aiConfig.activeShortLabel} personnelle (${aiConfig.keySuffixHint}) est active. Un appui affiche le dossier vérifié juste ici, sans JSON ni application externe."
+        } else if (aiConfig.handoffFormat == HandoffFormat.READABLE) {
+          "Un appui ouvre votre compte ${aiConfig.selectedConsumerApp.displayName} avec un article lisible (sans JSON brut). Pour rester 100 % dans Angle gratuitement, ajoutez une clé gratuite Google AI Studio dans Mon IA."
         } else {
-          "Un appui copie la consigne JSON V1 et ouvre instantanément votre compte ${aiConfig.selectedConsumerApp.displayName}. Au retour, le JSON copié s’affiche ici automatiquement."
+          "Un appui copie la consigne JSON V1 et ouvre ${aiConfig.selectedConsumerApp.displayName}. Au retour, le JSON copié s’affiche ici automatiquement."
         },
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -272,6 +278,22 @@ private fun DeepDiveIdleCard(
               modifier = Modifier
                 .heightIn(min = 48.dp)
                 .testTag("quick_ai_chip_${app.name.lowercase()}"),
+            )
+          }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          HandoffFormat.entries.forEach { format ->
+            FilterChip(
+              selected = aiConfig.handoffFormat == format,
+              onClick = { onSelectHandoffFormat(format) },
+              label = { Text(format.shortLabel, style = MaterialTheme.typography.labelSmall) },
+              modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("inline_format_chip_${format.name.lowercase()}"),
             )
           }
         }

@@ -192,9 +192,15 @@ enum class ApiProvider(
   ),
 }
 
+enum class HandoffFormat(val shortLabel: String) {
+  READABLE("Article lisible"),
+  JSON_V1("JSON V1 (importer)"),
+}
+
 data class AiConfigState(
   val mode: AiMode = AiMode.MANUAL,
   val selectedConsumerApp: ConsumerAiApp = ConsumerAiApp.CHATGPT,
+  val handoffFormat: HandoffFormat = HandoffFormat.READABLE,
   val apiProvider: ApiProvider = ApiProvider.GEMINI,
   val customEndpointUrl: String = DEFAULT_CUSTOM_ENDPOINT,
   val hasConsent: Boolean = false,

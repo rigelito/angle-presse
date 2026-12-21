@@ -104,6 +104,15 @@ class AngleRobolectricUiTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("Approfondir avec Perplexity").assertExists()
 
+    // Format chips default to readable article and switch to JSON V1 cleanly
+    composeTestRule.onNodeWithTag("inline_format_chip_readable").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("inline_format_chip_json_v1").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("copie la consigne JSON V1", substring = true).assertExists()
+    composeTestRule.onNodeWithTag("inline_format_chip_readable").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithText("avec un article lisible", substring = true).assertExists()
+
     // Simulate returning to Angle with valid JSON V1 in clipboard
     val json = """
       {"version":1,"title":"Dossier Perplexity","intro":"3 sources.","sections":[{"heading":"Faits","paragraphs":["Confirmé."]}],"differences":[],"sources":[{"name":"Reuters","url":"https://www.reuters.com/business/energy/"},{"name":"Le Monde","url":"https://www.lemonde.fr/energies/"},{"name":"DW","url":"https://www.dw.com/en/energy/t-19061108"}]}

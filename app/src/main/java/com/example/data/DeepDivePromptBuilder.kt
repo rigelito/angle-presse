@@ -5,16 +5,58 @@ import com.example.model.NewsCluster
 import com.example.model.ReadingLanguage
 
 object DeepDivePromptBuilder {
+  /**
+   * Clean editorial prompt for external consumer AI apps (ChatGPT, Perplexity, Claude, Gemini).
+   * Produces a readable article with NO raw JSON blocks or code fences.
+   */
+  fun buildReadablePrompt(
+    story: NewsCluster,
+    edition: CountryEdition,
+    readingLanguage: ReadingLanguage,
+  ): String {
+    val linksBlock = formatLinksBlock(story)
+
+    return """
+Tu es un journaliste d’investigation factuelle pour l’application Angle.
+Rédige un dossier original, complet et agréable à lire directement en ${readingLanguage.nativeName} (${readingLanguage.code}), sans utiliser ni historique privé ni préférences personnelles du lecteur.
+N’affiche aucun bloc JSON ni balise technique : réponds comme un vrai article de presse structuré avec des intertitres clairs.
+
+Sujet à vérifier :
+- Titre : ${story.displayTitle(readingLanguage.code)}
+- Édition : ${edition.flag} ${edition.name} (${edition.code})
+- Date : ${story.dateIso}
+- Liens initiaux connus :
+$linksBlock
+
+Consignes méthodologiques strictes :
+1. Identifie précisément l’événement à partir du titre, de la date et des liens initiaux.
+2. Recherche et ouvre 3 à 4 sources publiques indépendantes si possible. Privilégie les documents d’origine (communiqués officiels, rapports, données publiques) et les médias ayant réalisé leur propre reportage.
+3. Ne contourne aucun paywall. Signale toute source inaccessible ou payante dans une section séparée.
+4. Ne compte pas les reprises d’une même dépêche (AFP/Reuters/AP) comme plusieurs confirmations indépendantes.
+5. Si moins de 3 sources indépendantes accessibles sont disponibles (ex. seulement 2), dis-le explicitement dès l’introduction au lieu d’en inventer.
+6. N’invente jamais ni consultation de page, ni confirmation, ni lien.
+
+Structure attendue (en texte lisible) :
+- Un titre neutre et une courte introduction précisant combien de sources indépendantes ont réellement été consultées.
+- « Ce qui est recoupé » : les faits confirmés par plusieurs sources indépendantes.
+- « Détails propres à une source et contexte » : éléments attribués clairement à une seule source.
+- « Points encore incertains » : ce qui reste à confirmer publiquement.
+- « Divergences entre sources » : différences de chiffres, d’angle ou de calendrier.
+- « Sources vérifiées » : pour chaque lien réellement consulté, indique son nom, son URL complète et exactement ce qu’il confirme.
+- « Sources inaccessibles ou payantes » (si applicable).
+""".trimIndent()
+  }
+
+  /**
+   * Structured JSON V1 prompt used for BYOK in-app API calls (where Angle renders the dossier
+   * automatically without showing JSON) and for optional manual JSON V1 import.
+   */
   fun buildPrompt(
     story: NewsCluster,
     edition: CountryEdition,
     readingLanguage: ReadingLanguage,
   ): String {
-    val linksBlock = if (story.mediaLinks.isEmpty()) {
-      "- Aucun lien initial fourni."
-    } else {
-      story.mediaLinks.joinToString("\n") { "- ${it.name} (${it.outletType}) : ${it.url}" }
-    }
+    val linksBlock = formatLinksBlock(story)
 
     return """
 Tu es un journaliste d’investigation factuelle pour l’application Angle.
@@ -83,5 +125,11 @@ Réponds uniquement avec un objet JSON V1 valide respectant exactement cette str
   "sourceCountNote": "Ex. : 3 sources indépendantes accessibles ou Seulement 2 sources indépendantes accessibles."
 }
 """.trimIndent()
+  }
+
+  private fun formatLinksBlock(story: NewsCluster): String = if (story.mediaLinks.isEmpty()) {
+    "- Aucun lien initial fourni."
+  } else {
+    story.mediaLinks.joinToString("\n") { "- ${it.name} (${it.outletType}) : ${it.url}" }
   }
 }
