@@ -1,0 +1,6 @@
+{
+  "name": "Angle",
+  "description": "Application d’actualité multilingue couvrant 23 pays avec regroupement d’événements et dossiers Approfondir vérifiés via mode manuel JSON V1 ou API Gemini personnelle (BYOK).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

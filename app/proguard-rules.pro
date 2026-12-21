@@ -1,0 +1,1 @@
+# Keep Angle proguard defaults

@@ -488,7 +488,11 @@ const deepCopy={"fr":["Approfondir","Recherche approfondie","Copie la demande, o
 
 export function parseResearch(raw){
  if(typeof raw!=="string"||raw.length>55000)return null;
- const value=raw.trim().replace(/^```(?:json)?\s*/i,"").replace(/\s*```$/,"");
+ const trimmed=raw.trim();
+ const fenced=trimmed.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
+ const candidate=fenced?fenced[1].trim():trimmed;
+ const start=candidate.indexOf("{"),end=candidate.lastIndexOf("}");
+ const value=start>=0&&end>start?candidate.slice(start,end+1):candidate;
  let d;try{d=JSON.parse(value);}catch{return null;}
  if(!d||typeof d!=="object"||d.version!==1)return null;
  const short=(x,max)=>typeof x==="string"?x.trim().slice(0,max):"";
@@ -522,6 +526,7 @@ const assistantCopy={
 };
 const assistantProviders={
  chatgpt:{name:"ChatGPT",url:"https://chatgpt.com/"},
+ perplexity:{name:"Perplexity",url:"https://www.perplexity.ai/"},
  gemini:{name:"Gemini",url:"https://gemini.google.com/"},
  claude:{name:"Claude",url:"https://claude.ai/"},
  other:{name:"",url:""}
@@ -568,9 +573,21 @@ const browser=()=>{
  if(useAssistant!==null&&useAssistant!=="none"&&!Object.hasOwn(assistantProviders,useAssistant))useAssistant=null;
  const selectedAssistant=()=>Object.hasOwn(assistantProviders,useAssistant)?assistantProviders[useAssistant]:null;
  const assistantName=()=>selectedAssistant()?.name||(useAssistant==="other"?ai(3):"");
- function assistantLink(link){
+ function assistantLink(link,prompt){
   const provider=selectedAssistant();link.hidden=!provider?.url;
-  if(provider?.url){link.href=provider.url;link.textContent=ai(5)+" "+provider.name;}else link.removeAttribute("href");
+  if(provider?.url){
+   let href=provider.url;
+   if(prompt&&typeof prompt==="string"){
+    const enc=encodeURIComponent(prompt);
+    if(enc.length<=5500){
+     if(useAssistant==="chatgpt")href="https://chatgpt.com/?q="+enc+"&hints=search";
+     else if(useAssistant==="perplexity")href="https://www.perplexity.ai/?q="+enc;
+     else if(useAssistant==="claude")href="https://claude.ai/new?q="+enc;
+    }
+   }
+   link.href=href;link.textContent=ai(5)+" "+provider.name;
+   link.onclick=()=>{if(prompt)navigator.clipboard?.writeText(prompt).catch(()=>{});};
+  }else{link.removeAttribute("href");link.onclick=null;}
  }
  function assistantSelect(target,allowNone,done){
   const items=Object.entries(assistantProviders).map(([key,a])=>button(a.name||ai(3),()=>setAssistant(key,done),useAssistant===key));
@@ -853,7 +870,7 @@ const browser=()=>{
   showResearch(readResearch(g));syncResearchAssistant();$("#deep-title").focus();
  }
  function syncResearchAssistant(){
-  assistantLink($("#deep-chat"));
+  assistantLink($("#deep-chat"),$("#deep-prompt").value);
   const ready=!!selectedAssistant();
   $("#deep-actions").hidden=!ready;
   $("#deep-intro").hidden=!ready;$("#deep-session-note").hidden=!ready||!selectedAssistant()?.url;

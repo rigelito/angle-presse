@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">Angle</string>
+    <string name="tagline">Actualité multi-sources · 23 pays</string>
+    <string name="tab_headlines">À la une</string>
+    <string name="tab_underreported">Peu relayés</string>
+    <string name="tab_favorites">Favoris</string>
+    <string name="tab_for_you">Pour toi</string>
+    <string name="edition_label">Édition</string>
+    <string name="language_label">Langue de lecture</string>
+    <string name="my_ai_button">Mon IA</string>
+    <string name="deep_dive_button">Approfondir</string>
+    <string name="deep_dive_manual_hint">Mode manuel JSON V1</string>
+    <string name="deep_dive_api_hint">Gemini API personnelle (BYOK)</string>
+    <string name="close">Fermer</string>
+    <string name="back">Retour</string>
+    <string name="favorite_toggle">Ajouter ou retirer des favoris</string>
+    <string name="copy_prompt">Copier la consigne</string>
+    <string name="import_json">Afficher le dossier JSON V1</string>
+    <string name="verified_sources_title">Sources vérifiées</string>
+    <string name="inaccessible_sources_title">Sources inaccessibles ou payantes</string>
+    <string name="divergences_title">Divergences entre sources</string>
+    <string name="uncertainties_title">Points encore incertains</string>
+    <string name="known_links_title">Liens initiaux connus</string>
+    <string name="retry">Réessayer</string>
+    <string name="use_manual_mode">Passer au mode manuel</string>
+    <string name="sample_data_notice">Édition locale de démonstration (aucun dépôt web Angle connecté dans cet espace)</string>
+</resources>

@@ -1,2 +1,17 @@
+# Web (angle-presse)
 dist/
 site.tar.gz
+node_modules/
+
+# Android / Gradle
+.gradle/
+build/
+app/build/
+.kotlin/
+.build-outputs/
+local.properties
+.env
+*.apk
+*.aab
+*.jks
+debug.keystore
